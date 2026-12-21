@@ -1,0 +1,2591 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>حرب الضوء AR | Light Wars AR</title>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    :root {
+      --bg-deep: #050814;
+      --bg-panel: rgba(11, 18, 38, 0.84);
+      --bg-card: rgba(18, 28, 56, 0.78);
+      --line-soft: rgba(0, 240, 255, 0.22);
+      --cyan: #00f0ff;
+      --cyan-glow: rgba(0, 240, 255, 0.45);
+      --magenta: #ff2a7a;
+      --magenta-glow: rgba(255, 42, 122, 0.45);
+      --lime: #39ff7f;
+      --amber: #ffbe2e;
+      --purple: #b56bff;
+      --text-main: #f3f7ff;
+      --text-dim: #9ab0d4;
+      --danger: #ff3b5c;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --font-ar: "Cairo", "Tajawal", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: var(--font-ar);
+    }
+
+    button, input {
+      font-family: inherit;
+    }
+
+    /* Fullscreen viewport wrapper */
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(0, 240, 255, 0.14), transparent 36%),
+        radial-gradient(circle at 82% 85%, rgba(255, 42, 122, 0.14), transparent 38%),
+        linear-gradient(160deg, #040711 0%, #091124 48%, #040814 100%);
+    }
+
+    /* Animated subtle sci-fi grid on lobby/shop */
+    .bg-grid {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0.25;
+      background-image:
+        linear-gradient(rgba(0, 240, 255, 0.18) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.18) 1px, transparent 1px);
+      background-size: 40px 40px;
+      mask-image: radial-gradient(circle at center, black 35%, transparent 88%);
+      z-index: 0;
+    }
+
+    /* Screen switching */
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      z-index: 2;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 16px;
+      background: rgba(5, 9, 22, 0.8);
+      border-bottom: 1px solid var(--line-soft);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(0, 240, 255, 0.25), rgba(255, 42, 122, 0.25));
+      border: 1px solid var(--cyan);
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 18px rgba(0, 240, 255, 0.3);
+      font-size: 19px;
+    }
+
+    .brand-title {
+      font-size: 1.05rem;
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      line-height: 1.1;
+      background: linear-gradient(90deg, #fff, var(--cyan));
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+
+    .brand-sub {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+      font-weight: 600;
+    }
+
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .coin-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(255, 190, 46, 0.14);
+      border: 1px solid rgba(255, 190, 46, 0.5);
+      color: #ffd975;
+      font-weight: 800;
+      font-size: 0.9rem;
+      box-shadow: 0 0 14px rgba(255, 190, 46, 0.18);
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid var(--line-soft);
+      background: rgba(18, 28, 56, 0.8);
+      color: var(--text-main);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      font-size: 17px;
+      transition: transform 0.15s ease, border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-btn:hover {
+      border-color: var(--cyan);
+      background: rgba(0, 240, 255, 0.12);
+    }
+
+    /* Main content container */
+    .container {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      padding-bottom: 92px;
+    }
+
+    /* Cards */
+    .panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--line-soft);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      backdrop-filter: blur(14px);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Hero section on Lobby */
+    .hero-card {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 16px;
+      align-items: center;
+      background:
+        linear-gradient(135deg, rgba(0, 240, 255, 0.08), rgba(255, 42, 122, 0.08)),
+        var(--bg-panel);
+      border: 1px solid rgba(0, 240, 255, 0.34);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(90deg, transparent, rgba(0, 240, 255, 0.06), transparent);
+      transform: translateX(-100%);
+      animation: scanline 6s linear infinite;
+    }
+
+    @keyframes scanline {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(0, 240, 255, 0.14);
+      border: 1px solid rgba(0, 240, 255, 0.45);
+      color: var(--cyan);
+      font-size: 0.74rem;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+
+    .hero-title {
+      font-size: clamp(1.45rem, 4vw, 2.2rem);
+      font-weight: 900;
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+
+    .hero-desc {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      line-height: 1.55;
+      margin-bottom: 14px;
+    }
+
+    .hero-weapon-box {
+      background: rgba(6, 12, 28, 0.75);
+      border: 1px solid rgba(0, 240, 255, 0.28);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .hero-weapon-art {
+      width: 100%;
+      height: 112px;
+      display: grid;
+      place-items: center;
+    }
+
+    .hero-weapon-name {
+      font-weight: 800;
+      font-size: 1rem;
+      color: #fff;
+    }
+
+    .hero-weapon-tag {
+      font-size: 0.75rem;
+      color: var(--cyan);
+      background: rgba(0, 240, 255, 0.12);
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 18px;
+      border-radius: 14px;
+      border: none;
+      font-weight: 800;
+      font-size: 0.96rem;
+      cursor: pointer;
+      transition: transform 0.14s ease, box-shadow 0.2s ease, opacity 0.2s ease, background 0.2s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #00e5ff, #0090ff);
+      color: #03101d;
+      box-shadow: 0 6px 24px rgba(0, 229, 255, 0.36);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 8px 28px rgba(0, 229, 255, 0.52);
+    }
+
+    .btn-magenta {
+      background: linear-gradient(135deg, #ff2a7a, #ff5e3a);
+      color: #fff;
+      box-shadow: 0 6px 22px rgba(255, 42, 122, 0.35);
+    }
+
+    .btn-lime {
+      background: linear-gradient(135deg, #39ff7f, #00c46a);
+      color: #021a0f;
+      box-shadow: 0 6px 20px rgba(57, 255, 127, 0.28);
+    }
+
+    .btn-outline {
+      background: rgba(18, 28, 56, 0.72);
+      border: 1px solid rgba(0, 240, 255, 0.36);
+      color: var(--text-main);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--cyan);
+      background: rgba(0, 240, 255, 0.12);
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-lg {
+      padding: 14px 22px;
+      font-size: 1.05rem;
+      width: 100%;
+    }
+
+    /* Lobby grid */
+    .lobby-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .section-title {
+      font-size: 1.02rem;
+      font-weight: 800;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #fff;
+    }
+
+    .field-label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .text-input {
+      width: 100%;
+      padding: 11px 14px;
+      border-radius: 12px;
+      border: 1px solid rgba(0, 240, 255, 0.26);
+      background: rgba(6, 12, 26, 0.85);
+      color: #fff;
+      font-size: 0.95rem;
+      font-weight: 700;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .text-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.16);
+    }
+
+    .room-code-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 12px;
+      background: rgba(0, 240, 255, 0.08);
+      border: 1px dashed rgba(0, 240, 255, 0.5);
+      margin: 10px 0;
+    }
+
+    .room-code-val {
+      font-size: 1.25rem;
+      font-weight: 900;
+      letter-spacing: 3px;
+      color: var(--cyan);
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 11px;
+      border-radius: 999px;
+      background: rgba(154, 176, 212, 0.14);
+      color: var(--text-dim);
+      border: 1px solid rgba(154, 176, 212, 0.25);
+    }
+
+    .status-pill.online {
+      background: rgba(57, 255, 127, 0.14);
+      color: var(--lime);
+      border-color: rgba(57, 255, 127, 0.45);
+    }
+
+    .status-pill.waiting {
+      background: rgba(255, 190, 46, 0.14);
+      color: var(--amber);
+      border-color: rgba(255, 190, 46, 0.45);
+    }
+
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: currentColor;
+      box-shadow: 0 0 8px currentColor;
+    }
+
+    /* Quick Stats */
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .stat-mini {
+      background: rgba(6, 12, 26, 0.7);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px;
+      text-align: center;
+    }
+
+    .stat-mini strong {
+      display: block;
+      font-size: 1.25rem;
+      color: #fff;
+      font-weight: 900;
+    }
+
+    .stat-mini span {
+      font-size: 0.72rem;
+      color: var(--text-dim);
+    }
+
+    /* Shop Grid */
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(255px, 1fr));
+      gap: 14px;
+    }
+
+    .weapon-card {
+      background: var(--bg-card);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: transform 0.18s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .weapon-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(0, 240, 255, 0.45);
+    }
+
+    .weapon-card.equipped {
+      border-color: var(--lime);
+      box-shadow: 0 0 22px rgba(57, 255, 127, 0.2);
+    }
+
+    .weapon-card-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+
+    .weapon-name {
+      font-size: 1.04rem;
+      font-weight: 800;
+    }
+
+    .weapon-rarity {
+      font-size: 0.7rem;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .weapon-art {
+      height: 92px;
+      border-radius: 12px;
+      background: radial-gradient(circle at center, rgba(255, 255, 255, 0.06), rgba(4, 8, 20, 0.9));
+      display: grid;
+      place-items: center;
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .weapon-desc {
+      font-size: 0.8rem;
+      color: var(--text-dim);
+      line-height: 1.4;
+      min-height: 36px;
+    }
+
+    .weapon-stats {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .wstat-row {
+      display: grid;
+      grid-template-columns: 76px 1fr 34px;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.74rem;
+      color: var(--text-dim);
+    }
+
+    .bar-bg {
+      height: 6px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+
+    /* Bottom Navigation */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+      background: rgba(5, 9, 22, 0.9);
+      border-top: 1px solid var(--line-soft);
+      backdrop-filter: blur(14px);
+      z-index: 30;
+    }
+
+    .nav-tab {
+      flex: 1;
+      max-width: 190px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 10px 12px;
+      border-radius: 14px;
+      background: transparent;
+      border: 1px solid transparent;
+      color: var(--text-dim);
+      font-weight: 800;
+      font-size: 0.88rem;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .nav-tab.active {
+      color: var(--cyan);
+      background: rgba(0, 240, 255, 0.12);
+      border-color: rgba(0, 240, 255, 0.4);
+    }
+
+    /* ======================== AR GAMEPLAY SCREEN ======================== */
+    #screen-game {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #040814;
+      z-index: 25;
+      display: none;
+    }
+
+    #screen-game.active {
+      display: block;
+    }
+
+    #camera-video {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      z-index: 1;
+    }
+
+    #ar-fallback-bg {
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      background:
+        radial-gradient(circle at 50% 42%, rgba(0, 240, 255, 0.16), transparent 46%),
+        radial-gradient(circle at 20% 75%, rgba(255, 42, 122, 0.16), transparent 45%),
+        linear-gradient(180deg, #060b1c 0%, #0d1630 56%, #050914 100%);
+      overflow: hidden;
+    }
+
+    #ar-fallback-bg::before {
+      content: "";
+      position: absolute;
+      inset: -40% -20% 0 -20%;
+      background-image:
+        linear-gradient(rgba(0, 240, 255, 0.24) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0, 240, 255, 0.24) 1px, transparent 1px);
+      background-size: 48px 48px;
+      transform: perspective(460px) rotateX(62deg) translateY(42%);
+      transform-origin: bottom;
+      opacity: 0.55;
+      animation: gridMove 3.2s linear infinite;
+    }
+
+    @keyframes gridMove {
+      0% { background-position: 0 0; }
+      100% { background-position: 0 48px; }
+    }
+
+    #fx-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    #damage-flash {
+      position: absolute;
+      inset: 0;
+      z-index: 5;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at center, transparent 35%, rgba(255, 25, 65, 0.8) 100%);
+      transition: opacity 0.16s ease;
+    }
+
+    #shield-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      opacity: 0;
+      box-shadow: inset 0 0 90px rgba(0, 240, 255, 0.72);
+      border: 4px solid rgba(0, 240, 255, 0.65);
+      transition: opacity 0.2s ease;
+    }
+
+    /* AR Floating Enemy Hologram */
+    #ar-target-layer {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      overflow: hidden;
+      pointer-events: none;
+    }
+
+    #ar-enemy {
+      position: absolute;
+      left: 50%;
+      top: 40%;
+      transform: translate(-50%, -50%);
+      width: 132px;
+      height: 162px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: auto;
+      cursor: crosshair;
+      transition: filter 0.12s ease;
+    }
+
+    #ar-enemy.hit {
+      filter: brightness(2.2) drop-shadow(0 0 24px #ff2a7a);
+    }
+
+    .enemy-hp-mini {
+      width: 96px;
+      height: 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.72);
+      border: 1px solid rgba(255, 42, 122, 0.65);
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .enemy-hp-mini-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #ff2a7a, #ff7b00);
+      width: 100%;
+      transition: width 0.15s ease;
+    }
+
+    .enemy-label {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: #fff;
+      background: rgba(255, 42, 122, 0.78);
+      padding: 2px 8px;
+      border-radius: 999px;
+      margin-bottom: 4px;
+      box-shadow: 0 0 12px rgba(255, 42, 122, 0.4);
+      white-space: nowrap;
+    }
+
+    /* Crosshair */
+    #crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 6;
+      pointer-events: none;
+      width: 72px;
+      height: 72px;
+      display: grid;
+      place-items: center;
+      transition: transform 0.08s ease;
+    }
+
+    #crosshair.recoil {
+      transform: translate(-50%, -50%) scale(1.28);
+    }
+
+    #crosshair.locked svg {
+      filter: drop-shadow(0 0 10px var(--magenta));
+    }
+
+    #hit-marker {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      z-index: 7;
+      pointer-events: none;
+      opacity: 0;
+      font-size: 36px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 0 12px var(--magenta);
+      transition: opacity 0.09s ease, transform 0.09s ease;
+    }
+
+    #hit-marker.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1.15);
+    }
+
+    /* Game Top HUD */
+    .hud-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      background: linear-gradient(180deg, rgba(4, 8, 20, 0.82) 0%, rgba(4, 8, 20, 0) 100%);
+      pointer-events: none;
+    }
+
+    .hud-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: auto;
+    }
+
+    .hud-bar-wrap {
+      flex: 1;
+      background: rgba(6, 12, 26, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 12px;
+      padding: 6px 10px;
+      backdrop-filter: blur(8px);
+    }
+
+    .hud-bar-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      font-weight: 800;
+      margin-bottom: 4px;
+    }
+
+    .hud-timer {
+      background: rgba(6, 12, 26, 0.8);
+      border: 1px solid var(--cyan);
+      color: var(--cyan);
+      font-weight: 900;
+      font-size: 0.95rem;
+      padding: 6px 12px;
+      border-radius: 12px;
+      min-width: 68px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+    }
+
+    .hud-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(6, 12, 26, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #fff;
+      pointer-events: auto;
+    }
+
+    /* First-person weapon overlay */
+    #fp-weapon {
+      position: absolute;
+      bottom: 84px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(300px, 78vw);
+      height: 170px;
+      z-index: 6;
+      pointer-events: none;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      transform-origin: center bottom;
+      transition: transform 0.08s ease-out;
+    }
+
+    #fp-weapon.kick {
+      transform: translateX(-50%) translateY(16px) scale(1.07) rotate(-3deg);
+    }
+
+    #fp-weapon.reload {
+      transform: translateX(-50%) translateY(38px) rotate(16deg);
+      opacity: 0.82;
+    }
+
+    /* Game Bottom Controls */
+    .hud-bottom {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 12;
+      padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(0deg, rgba(4, 8, 20, 0.88) 0%, rgba(4, 8, 20, 0) 100%);
+    }
+
+    .hud-side-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .ammo-card {
+      background: rgba(6, 12, 26, 0.78);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      border-radius: 14px;
+      padding: 8px 12px;
+      min-width: 118px;
+      backdrop-filter: blur(8px);
+    }
+
+    .ammo-num {
+      font-size: 1.35rem;
+      font-weight: 900;
+      line-height: 1;
+      color: var(--cyan);
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+    }
+
+    .ammo-sub {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .fire-btn {
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      border: 3px solid rgba(255, 255, 255, 0.85);
+      background: radial-gradient(circle at 32% 30%, #ff6b9d, #ff175a 62%, #9e0033 100%);
+      color: #fff;
+      font-weight: 900;
+      font-size: 0.92rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      box-shadow: 0 0 28px rgba(255, 42, 122, 0.65), inset 0 2px 10px rgba(255, 255, 255, 0.35);
+      transition: transform 0.08s ease;
+    }
+
+    .fire-btn:active {
+      transform: scale(0.9);
+    }
+
+    .tactical-btn {
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(0, 240, 255, 0.4);
+      background: rgba(6, 12, 26, 0.8);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.76rem;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      white-space: nowrap;
+    }
+
+    .tactical-btn:active {
+      transform: scale(0.94);
+    }
+
+    .tactical-btn.shield-ready {
+      border-color: var(--cyan);
+      color: var(--cyan);
+    }
+
+    .tactical-btn.hit-self {
+      border-color: rgba(255, 190, 46, 0.6);
+      color: #ffd975;
+    }
+
+    /* Fullscreen touch firing pad behind HUD */
+    #touch-pad {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(2, 5, 14, 0.78);
+      backdrop-filter: blur(8px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: linear-gradient(160deg, rgba(14, 24, 48, 0.96), rgba(7, 12, 26, 0.98));
+      border: 1px solid var(--cyan);
+      border-radius: 22px;
+      padding: 22px;
+      text-align: center;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6), 0 0 32px rgba(0, 240, 255, 0.22);
+    }
+
+    .modal-emoji {
+      font-size: 3rem;
+      margin-bottom: 6px;
+    }
+
+    .modal-title {
+      font-size: 1.55rem;
+      font-weight: 900;
+      margin-bottom: 8px;
+    }
+
+    .modal-sub {
+      font-size: 0.9rem;
+      color: var(--text-dim);
+      margin-bottom: 16px;
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-16px);
+      z-index: 80;
+      background: rgba(9, 17, 36, 0.95);
+      border: 1px solid var(--cyan);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 0.86rem;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+      max-width: 92vw;
+      text-align: center;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Floating damage text */
+    .dmg-float {
+      position: fixed;
+      z-index: 15;
+      pointer-events: none;
+      font-weight: 900;
+      font-size: 1.25rem;
+      color: #fff;
+      text-shadow: 0 0 12px var(--magenta);
+      animation: floatUp 0.72s ease-out forwards;
+    }
+
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -48px) scale(1.25); }
+    }
+
+    @media (max-width: 720px) {
+      .hero-card {
+        grid-template-columns: 1fr;
+      }
+      .lobby-grid {
+        grid-template-columns: 1fr;
+      }
+      .fire-btn {
+        width: 82px;
+        height: 82px;
+      }
+      .hero-weapon-art {
+        height: 92px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div class="bg-grid"></div>
+
+    <!-- ======================= LOBBY SCREEN ======================= -->
+    <section id="screen-lobby" class="screen active">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-icon">⚡</div>
+          <div>
+            <div class="brand-title">حرب الضوء AR</div>
+            <div class="brand-sub">Light Wars AR • مواجهة الهواتف</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <div class="coin-pill" title="عملاتك">
+            <span>🪙</span>
+            <span id="coin-display">1200</span>
+          </div>
+          <button class="icon-btn" id="btn-mute-lobby" title="تشغيل/كتم الصوت">🔊</button>
+        </div>
+      </header>
+
+      <div class="container">
+        <!-- Hero -->
+        <div class="panel hero-card">
+          <div>
+            <div class="hero-badge">● واقع معزز بالكاميرا + تحدي صديق أونلاين</div>
+            <h1 class="hero-title">قاتل صديقك بكاميرا هاتفك في ساحة ليزر حقيقية!</h1>
+            <p class="hero-desc">
+              اختر سلاحك المستقبلي من المتجر، أنشئ غرفة برمز قصير ليشاركها صديقك من هاتفه، ثم ابدأ المعركة لتفتح الكاميرا وتطلق أشعة الليزر والـ AR مباشرة.
+            </p>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="btn-start-solo" style="flex:1; min-width:160px;">
+                🎮 ابدأ اللعب الآن (AR + بوت)
+              </button>
+              <button class="btn btn-outline" id="btn-go-shop">
+                🛒 متجر الأسلحة
+              </button>
+            </div>
+          </div>
+
+          <div class="hero-weapon-box">
+            <div class="hero-weapon-tag">السلاح المجهّز حالياً</div>
+            <div class="hero-weapon-art" id="lobby-weapon-art"></div>
+            <div class="hero-weapon-name" id="lobby-weapon-name">مسدس الفوتون</div>
+            <div style="font-size:0.78rem; color:var(--text-dim);" id="lobby-weapon-stats">ضرر 22 • سعة 12</div>
+          </div>
+        </div>
+
+        <!-- Lobby Controls -->
+        <div class="lobby-grid">
+          <!-- Multiplayer Room Panel -->
+          <div class="panel">
+            <div class="section-title">
+              <span>📡</span>
+              <span>العب ضد صديق (هاتف آخر)</span>
+            </div>
+            <div style="margin-bottom:10px;">
+              <span class="status-pill" id="peer-status-pill">
+                <span class="dot"></span>
+                <span id="peer-status-text">غير متصل بغرفة</span>
+              </span>
+            </div>
+
+            <div class="btn-row" style="margin-bottom:10px;">
+              <button class="btn btn-magenta" id="btn-host-room" style="flex:1;">
+                إنشاء غرفة
+              </button>
+              <button class="btn btn-outline" id="btn-copy-code" style="display:none;">
+                نسخ الرمز
+              </button>
+            </div>
+
+            <div class="room-code-box" id="room-code-container" style="display:none;">
+              <div>
+                <div style="font-size:0.72rem; color:var(--text-dim);">أرسل هذا الرمز لصديقك:</div>
+                <div class="room-code-val" id="host-room-code">------</div>
+              </div>
+              <button class="icon-btn" id="btn-copy-icon" title="نسخ الرمز">📋</button>
+            </div>
+
+            <label class="field-label" for="input-join-code">أو أدخل رمز غرفة صديقك:</label>
+            <div style="display:flex; gap:8px;">
+              <input id="input-join-code" class="text-input" maxlength="8" placeholder="مثال: 482910" style="direction:ltr; text-align:center; letter-spacing:2px;" />
+              <button class="btn btn-lime" id="btn-join-room">دخول</button>
+            </div>
+
+            <button class="btn btn-primary btn-lg" id="btn-start-mp" style="margin-top:12px; display:none;">
+              ⚔️ بدء المواجهة ضد صديقك (AR)
+            </button>
+
+            <p style="font-size:0.76rem; color:var(--text-dim); margin-top:10px; line-height:1.45;">
+              💡 نصيحة: افتح اللعبة على هاتفين، الأول يضغط <strong>إنشاء غرفة</strong> والثاني يدخل الرمز ثم يبدأ القتال مباشرة بالكاميرا.
+            </p>
+          </div>
+
+          <!-- Profile & Stats Panel -->
+          <div class="panel">
+            <div class="section-title">
+              <span>🪖</span>
+              <span>ملف اللاعب والإعدادات</span>
+            </div>
+            <label class="field-label" for="input-player-name">اسمك داخل المعركة:</label>
+            <input id="input-player-name" class="text-input" maxlength="16" value="البطل" />
+
+            <div class="stats-row">
+              <div class="stat-mini">
+                <strong id="stat-wins">0</strong>
+                <span>انتصارات</span>
+              </div>
+              <div class="stat-mini">
+                <strong id="stat-hits">0</strong>
+                <span>إصابات</span>
+              </div>
+              <div class="stat-mini">
+                <strong id="stat-owned">1/5</strong>
+                <span>أسلحة</span>
+              </div>
+            </div>
+
+            <div style="margin-top:14px; display:flex; flex-direction:column; gap:8px;">
+              <button class="btn btn-outline" id="btn-bonus-coins">
+                🎁 مكافأة سريعة (+500 عملة لتجربة المتجر)
+              </button>
+              <button class="btn btn-outline" id="btn-test-camera">
+                📷 فحص صلاحية كاميرا الهاتف
+              </button>
+            </div>
+            <div id="camera-check-msg" style="font-size:0.78rem; color:var(--text-dim); margin-top:8px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ======================= SHOP SCREEN ======================= -->
+    <section id="screen-shop" class="screen">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-icon">🛒</div>
+          <div>
+            <div class="brand-title">متجر الأسلحة</div>
+            <div class="brand-sub">اشترِ وجهّز ترسانة الليزر الخاصة بك</div>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <div class="coin-pill">
+            <span>🪙</span>
+            <span id="coin-display-shop">1200</span>
+          </div>
+          <button class="icon-btn" id="btn-mute-shop" title="تشغيل/كتم الصوت">🔊</button>
+        </div>
+      </header>
+
+      <div class="container">
+        <div class="panel" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:14px 18px;">
+          <div>
+            <div style="font-weight:800; font-size:0.98rem;">كل سلاح يغيّر شكل التصويب، الصوت، وقوة الضربة في الـ AR</div>
+            <div style="font-size:0.8rem; color:var(--text-dim);">اربح العملات من إصابة الخصوم والفوز في المواجهات</div>
+          </div>
+          <button class="btn btn-primary" id="btn-shop-play">
+            🎮 ابدأ اللعب بالسلاح المجهّز
+          </button>
+        </div>
+
+        <div class="shop-grid" id="shop-grid"></div>
+      </div>
+    </section>
+
+    <!-- ======================= AR GAME SCREEN ======================= -->
+    <section id="screen-game" class="screen">
+      <!-- Real camera background -->
+      <video id="camera-video" autoplay playsinline muted></video>
+      <!-- Fallback simulated AR background if camera unavailable -->
+      <div id="ar-fallback-bg"></div>
+      <!-- Tap anywhere on screen to fire -->
+      <div id="touch-pad"></div>
+      <!-- FX Canvas for laser beams, sparks, explosions -->
+      <canvas id="fx-canvas"></canvas>
+
+      <!-- Floating AR Hologram Opponent -->
+      <div id="ar-target-layer">
+        <div id="ar-enemy" title="صوّب وأطلق هنا!">
+          <div class="enemy-label" id="enemy-name-tag">خصم AR</div>
+          <div class="enemy-hp-mini">
+            <div class="enemy-hp-mini-fill" id="enemy-hp-mini-fill"></div>
+          </div>
+          <svg id="enemy-svg" width="96" height="114" viewBox="0 0 100 120" fill="none">
+            <circle cx="50" cy="30" r="18" fill="rgba(255,42,122,0.22)" stroke="#ff2a7a" stroke-width="3"/>
+            <circle cx="43" cy="28" r="3" fill="#00f0ff"/>
+            <circle cx="57" cy="28" r="3" fill="#00f0ff"/>
+            <rect x="28" y="52" width="44" height="44" rx="12" fill="rgba(255,42,122,0.2)" stroke="#ff2a7a" stroke-width="3"/>
+            <circle cx="50" cy="74" r="10" stroke="#00f0ff" stroke-width="2.5" stroke-dasharray="6 3"/>
+            <circle cx="50" cy="74" r="4" fill="#00f0ff"/>
+            <line x1="20" y1="60" x2="28" y2="66" stroke="#ff2a7a" stroke-width="4" stroke-linecap="round"/>
+            <line x1="80" y1="60" x2="72" y2="66" stroke="#ff2a7a" stroke-width="4" stroke-linecap="round"/>
+            <line x1="40" y1="96" x2="36" y2="114" stroke="#ff2a7a" stroke-width="4" stroke-linecap="round"/>
+            <line x1="60" y1="96" x2="64" y2="114" stroke="#ff2a7a" stroke-width="4" stroke-linecap="round"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Shield & Damage screen effects -->
+      <div id="shield-overlay"></div>
+      <div id="damage-flash"></div>
+
+      <!-- Reticle / Crosshair -->
+      <div id="crosshair"></div>
+      <div id="hit-marker">✕</div>
+
+      <!-- HUD Top -->
+      <div class="hud-top">
+        <div class="hud-row">
+          <div class="hud-bar-wrap">
+            <div class="hud-bar-head">
+              <span style="color:var(--cyan);">🛡️ <span id="hud-player-name">أنت</span></span>
+              <span id="hud-player-hp-val">100%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" id="hud-player-hp-bar" style="width:100%; background:linear-gradient(90deg,#00e5ff,#39ff7f);"></div></div>
+          </div>
+
+          <div class="hud-timer" id="hud-timer">01:30</div>
+
+          <div class="hud-bar-wrap">
+            <div class="hud-bar-head">
+              <span style="color:#ff6fa6;">🎯 <span id="hud-enemy-name">الخصم</span></span>
+              <span id="hud-enemy-hp-val">100%</span>
+            </div>
+            <div class="bar-bg"><div class="bar-fill" id="hud-enemy-hp-bar" style="width:100%; background:linear-gradient(90deg,#ff2a7a,#ff9500);"></div></div>
+          </div>
+        </div>
+
+        <div class="hud-row">
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <span class="hud-badge" id="hud-mode-badge">🤖 وضع AR + بوت</span>
+            <button type="button" class="hud-badge" id="hud-cam-badge" style="cursor:pointer;">📷 جاري تشغيل الكاميرا...</button>
+            <span class="hud-badge">🪙 +<span id="hud-match-coins">0</span></span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="icon-btn" id="btn-flip-cam" title="تبديل الكاميرا" style="width:34px; height:34px; font-size:14px;">🔄</button>
+            <button class="icon-btn" id="btn-mute-game" title="الصوت" style="width:34px; height:34px; font-size:14px;">🔊</button>
+            <button class="icon-btn" id="btn-exit-game" title="خروج" style="width:34px; height:34px; font-size:14px; border-color:rgba(255,59,92,0.5);">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- First-person Weapon Visual -->
+      <div id="fp-weapon"></div>
+
+      <!-- HUD Bottom -->
+      <div class="hud-bottom">
+        <div class="hud-side-group">
+          <div class="ammo-card">
+            <div style="font-size:0.7rem; color:#fff; font-weight:800; margin-bottom:2px;" id="hud-weapon-name">مسدس الفوتون</div>
+            <div class="ammo-num"><span id="hud-ammo">12</span> / <span id="hud-ammo-max">12</span></div>
+            <div class="ammo-sub" id="hud-reload-status">جاهز للإطلاق</div>
+          </div>
+          <button class="tactical-btn" id="btn-reload">🔁 إعادة تعبئة</button>
+        </div>
+
+        <button class="fire-btn" id="btn-fire">
+          <span style="font-size:1.35rem;">⚡</span>
+          <span>إطلاق</span>
+        </button>
+
+        <div class="hud-side-group" style="align-items:flex-end;">
+          <button class="tactical-btn shield-ready" id="btn-shield">🛡️ درع طاقة (جاهز)</button>
+          <button class="tactical-btn hit-self" id="btn-report-hit" style="display:none;">⚠️ أصابني صديقي</button>
+          <button class="tactical-btn" id="btn-toggle-gyro">🧭 التتبع الحركي</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Nav (visible on lobby & shop) -->
+    <nav class="bottom-nav" id="bottom-nav">
+      <button class="nav-tab active" data-target="screen-lobby" id="nav-lobby">
+        <span>🏠</span>
+        <span>الرئيسية والغرف</span>
+      </button>
+      <button class="nav-tab" data-target="screen-shop" id="nav-shop">
+        <span>🛒</span>
+        <span>متجر الأسلحة</span>
+      </button>
+    </nav>
+
+    <!-- Match End Modal -->
+    <div class="modal-backdrop" id="modal-result">
+      <div class="modal-card">
+        <div class="modal-emoji" id="res-emoji">🏆</div>
+        <div class="modal-title" id="res-title">انتصار!</div>
+        <div class="modal-sub" id="res-sub">أداء أسطوري في ساحة الضوء</div>
+        <div class="stats-row" style="margin-bottom:18px;">
+          <div class="stat-mini">
+            <strong id="res-hits">0</strong>
+            <span>إصابات</span>
+          </div>
+          <div class="stat-mini">
+            <strong id="res-acc">0%</strong>
+            <span>دقة التصويب</span>
+          </div>
+          <div class="stat-mini">
+            <strong id="res-coins" style="color:var(--amber);">+0</strong>
+            <span>عملات مكتسبة</span>
+          </div>
+        </div>
+        <div style="display:flex; flex-direction:column; gap:10px;">
+          <button class="btn btn-primary btn-lg" id="btn-rematch">🔄 العب مجدداً</button>
+          <div class="btn-row">
+            <button class="btn btn-outline" id="btn-res-shop" style="flex:1;">🛒 المتجر</button>
+            <button class="btn btn-outline" id="btn-res-lobby" style="flex:1;">🏠 الرئيسية</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+  </div>
+
+  <script>
+    (() => {
+      // ================== WEAPON CATALOG ==================
+      const WEAPONS = [
+        {
+          id: "photon",
+          name: "مسدس الفوتون",
+          rarity: "أساسي",
+          rarityColor: "#00f0ff",
+          price: 0,
+          damage: 20,
+          fireRateMs: 280,
+          ammo: 12,
+          reloadMs: 1100,
+          pellets: 1,
+          spread: 0,
+          color: "#00f0ff",
+          desc: "سلاح البداية الموثوق: خفيف، متوازن وسريع في إعادة التعبئة.",
+          stats: { dmg: 45, rate: 68, cap: 55 },
+          reticle: "cross"
+        },
+        {
+          id: "plasma",
+          name: "بندقية البلازما",
+          rarity: "نادر",
+          rarityColor: "#39ff7f",
+          price: 450,
+          damage: 16,
+          fireRateMs: 150,
+          ammo: 24,
+          reloadMs: 1500,
+          pellets: 1,
+          spread: 0.04,
+          color: "#39ff7f",
+          desc: "إطلاق سريع متتابع يضغط على الخصم ويمنعه من الهرب.",
+          stats: { dmg: 55, rate: 92, cap: 85 },
+          reticle: "auto"
+        },
+        {
+          id: "shotgun",
+          name: "شوتجن الصاعقة",
+          rarity: "ملحمي",
+          rarityColor: "#ffbe2e",
+          price: 750,
+          damage: 11,
+          fireRateMs: 650,
+          ammo: 6,
+          reloadMs: 1700,
+          pellets: 5,
+          spread: 0.14,
+          color: "#ffbe2e",
+          desc: "تطلق 5 أشعة كهربائية منتشرة مثالية للمواجهات القريبة.",
+          stats: { dmg: 85, rate: 42, cap: 35 },
+          reticle: "shotgun"
+        },
+        {
+          id: "sniper",
+          name: "قناصة الليزر",
+          rarity: "ملحمي",
+          rarityColor: "#b56bff",
+          price: 1100,
+          damage: 48,
+          fireRateMs: 920,
+          ammo: 5,
+          reloadMs: 1850,
+          pellets: 1,
+          spread: 0,
+          color: "#b56bff",
+          desc: "شعاع فائق التركيز يخترق الهدف بضرر ضخم في الضربة الواحدة.",
+          stats: { dmg: 98, rate: 30, cap: 30 },
+          reticle: "sniper"
+        },
+        {
+          id: "supernova",
+          name: "مدفع السوبرنوفا",
+          rarity: "أسطوري",
+          rarityColor: "#ff2a7a",
+          price: 1600,
+          damage: 34,
+          fireRateMs: 520,
+          ammo: 8,
+          reloadMs: 1900,
+          pellets: 3,
+          spread: 0.08,
+          color: "#ff2a7a",
+          desc: "سلاح النخبة: ثلاث موجات طاقة متفجرة مع تأثير صدمة قوي.",
+          stats: { dmg: 100, rate: 62, cap: 60 },
+          reticle: "nova"
+        }
+      ];
+
+      // ================== SVG GENERATORS ==================
+      function getWeaponSVG(w, firstPerson = false) {
+        const c = w.color;
+        if (w.id === "photon") {
+          return `<svg viewBox="0 0 200 100" width="${firstPerson ? 230 : 150}" height="${firstPerson ? 120 : 78}" fill="none">
+            <rect x="45" y="34" width="118" height="22" rx="6" fill="#17243d" stroke="${c}" stroke-width="3"/>
+            <rect x="132" y="39" width="42" height="12" rx="3" fill="${c}" opacity="0.85"/>
+            <path d="M52 56 L68 56 L62 88 L42 84 Z" fill="#0f182a" stroke="${c}" stroke-width="2.5"/>
+            <rect x="78" y="39" width="42" height="8" rx="4" fill="${c}" opacity="0.45"/>
+            <circle cx="174" cy="45" r="5" fill="#fff"/>
+          </svg>`;
+        }
+        if (w.id === "plasma") {
+          return `<svg viewBox="0 0 220 100" width="${firstPerson ? 260 : 164}" height="${firstPerson ? 128 : 80}" fill="none">
+            <rect x="24" y="34" width="166" height="24" rx="7" fill="#132234" stroke="${c}" stroke-width="3"/>
+            <rect x="76" y="24" width="60" height="10" rx="4" fill="${c}" opacity="0.7"/>
+            <rect x="164" y="40" width="44" height="12" rx="3" fill="${c}" opacity="0.9"/>
+            <path d="M50 58 L70 58 L64 88 L44 86 Z" fill="#0e1726" stroke="${c}" stroke-width="2.5"/>
+            <path d="M110 58 L130 58 L126 78 L108 78 Z" fill="${c}" opacity="0.35" stroke="${c}" stroke-width="2"/>
+            <line x1="84" y1="46" x2="152" y2="46" stroke="${c}" stroke-width="4" stroke-dasharray="10 6"/>
+          </svg>`;
+        }
+        if (w.id === "shotgun") {
+          return `<svg viewBox="0 0 220 100" width="${firstPerson ? 260 : 164}" height="${firstPerson ? 128 : 80}" fill="none">
+            <rect x="22" y="30" width="170" height="15" rx="4" fill="#1a2033" stroke="${c}" stroke-width="3"/>
+            <rect x="22" y="47" width="150" height="13" rx="4" fill="#111626" stroke="${c}" stroke-width="2.5"/>
+            <rect x="112" y="46" width="46" height="16" rx="4" fill="${c}" opacity="0.65"/>
+            <path d="M40 60 L66 60 L54 90 L30 86 Z" fill="#0f1524" stroke="${c}" stroke-width="2.5"/>
+            <circle cx="192" cy="37" r="6" fill="#fff"/>
+          </svg>`;
+        }
+        if (w.id === "sniper") {
+          return `<svg viewBox="0 0 240 100" width="${firstPerson ? 280 : 172}" height="${firstPerson ? 132 : 80}" fill="none">
+            <rect x="18" y="40" width="206" height="14" rx="4" fill="#181530" stroke="${c}" stroke-width="2.5"/>
+            <rect x="66" y="20" width="76" height="14" rx="5" fill="#100d24" stroke="${c}" stroke-width="2.5"/>
+            <rect x="180" y="36" width="46" height="22" rx="4" fill="${c}" opacity="0.35" stroke="${c}" stroke-width="2"/>
+            <path d="M48 54 L66 54 L58 86 L40 84 Z" fill="#100e22" stroke="${c}" stroke-width="2.5"/>
+            <line x1="74" y1="27" x2="134" y2="27" stroke="${c}" stroke-width="3"/>
+            <circle cx="224" cy="47" r="5" fill="#fff"/>
+          </svg>`;
+        }
+        // supernova
+        return `<svg viewBox="0 0 240 110" width="${firstPerson ? 285 : 172}" height="${firstPerson ? 140 : 82}" fill="none">
+          <rect x="24" y="28" width="184" height="36" rx="12" fill="#231229" stroke="${c}" stroke-width="3.5"/>
+          <circle cx="118" cy="46" r="14" fill="${c}" opacity="0.28" stroke="#fff" stroke-width="2.5"/>
+          <circle cx="118" cy="46" r="7" fill="${c}"/>
+          <path d="M188 26 L220 34 L220 58 L188 66 Z" fill="${c}" opacity="0.55" stroke="#fff" stroke-width="2"/>
+          <path d="M52 64 L76 64 L66 96 L44 92 Z" fill="#160c1d" stroke="${c}" stroke-width="2.5"/>
+        </svg>`;
+      }
+
+      function getReticleSVG(w) {
+        const c = w.color;
+        if (w.reticle === "shotgun") {
+          return `<svg width="68" height="68" viewBox="0 0 68 68" fill="none">
+            <circle cx="34" cy="34" r="24" stroke="${c}" stroke-width="2.5" stroke-dasharray="10 6"/>
+            <circle cx="34" cy="34" r="4" fill="${c}"/>
+          </svg>`;
+        }
+        if (w.reticle === "sniper") {
+          return `<svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+            <circle cx="36" cy="36" r="26" stroke="${c}" stroke-width="2"/>
+            <line x1="4" y1="36" x2="28" y2="36" stroke="${c}" stroke-width="2"/>
+            <line x1="44" y1="36" x2="68" y2="36" stroke="${c}" stroke-width="2"/>
+            <line x1="36" y1="4" x2="36" y2="28" stroke="${c}" stroke-width="2"/>
+            <line x1="36" y1="44" x2="36" y2="68" stroke="${c}" stroke-width="2"/>
+            <circle cx="36" cy="36" r="3" fill="#fff"/>
+          </svg>`;
+        }
+        if (w.reticle === "nova") {
+          return `<svg width="72" height="72" viewBox="0 0 72 72" fill="none">
+            <polygon points="36,6 64,22 64,50 36,66 8,50 8,22" stroke="${c}" stroke-width="2.2" fill="none"/>
+            <circle cx="36" cy="36" r="5" fill="${c}"/>
+          </svg>`;
+        }
+        return `<svg width="60" height="60" viewBox="0 0 60 60" fill="none">
+          <circle cx="30" cy="30" r="14" stroke="${c}" stroke-width="2"/>
+          <line x1="30" y1="4" x2="30" y2="16" stroke="${c}" stroke-width="2.2"/>
+          <line x1="30" y1="44" x2="30" y2="56" stroke="${c}" stroke-width="2.2"/>
+          <line x1="4" y1="30" x2="16" y2="30" stroke="${c}" stroke-width="2.2"/>
+          <line x1="44" y1="30" x2="56" y2="30" stroke="${c}" stroke-width="2.2"/>
+          <circle cx="30" cy="30" r="2.8" fill="#fff"/>
+        </svg>`;
+      }
+
+      // ================== AUDIO ENGINE (Web Audio API) ==================
+      let audioCtx = null;
+      let muted = false;
+
+      function ensureAudio() {
+        if (muted) return null;
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) audioCtx = new AC();
+        }
+        if (audioCtx && audioCtx.state === "suspended") {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playShotSound(weaponId) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+
+        if (weaponId === "photon") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(980, now);
+          osc.frequency.exponentialRampToValueAtTime(190, now + 0.14);
+          gain.gain.setValueAtTime(0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+          osc.start(now); osc.stop(now + 0.17);
+        } else if (weaponId === "plasma") {
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(1250, now);
+          osc.frequency.exponentialRampToValueAtTime(280, now + 0.09);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+          osc.start(now); osc.stop(now + 0.11);
+        } else if (weaponId === "shotgun") {
+          osc.type = "square";
+          osc.frequency.setValueAtTime(320, now);
+          osc.frequency.exponentialRampToValueAtTime(52, now + 0.24);
+          gain.gain.setValueAtTime(0.24, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.26);
+          osc.start(now); osc.stop(now + 0.27);
+        } else if (weaponId === "sniper") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(1750, now);
+          osc.frequency.exponentialRampToValueAtTime(90, now + 0.32);
+          gain.gain.setValueAtTime(0.22, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
+          osc.start(now); osc.stop(now + 0.35);
+        } else {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(60, now + 0.36);
+          gain.gain.setValueAtTime(0.25, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+          osc.start(now); osc.stop(now + 0.4);
+        }
+      }
+
+      function playTone(freq, duration = 0.12, type = "sine", vol = 0.12, slideTo = null) {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+        gain.gain.setValueAtTime(vol, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      // ================== STATE & STORAGE ==================
+      const STORAGE_KEY = "light_wars_ar_state_v1";
+      const defaultState = {
+        coins: 1200,
+        owned: ["photon"],
+        equipped: "photon",
+        name: "البطل",
+        wins: 0,
+        totalHits: 0
+      };
+
+      let state = { ...defaultState };
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            ...defaultState,
+            ...parsed,
+            owned: Array.isArray(parsed.owned) && parsed.owned.length ? parsed.owned : ["photon"]
+          };
+        }
+      } catch (e) {}
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+
+      function getEquippedWeapon() {
+        return WEAPONS.find(w => w.id === state.equipped) || WEAPONS[0];
+      }
+
+      // ================== DOM HELPERS ==================
+      const $ = id => document.getElementById(id);
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = $("toast");
+        el.textContent = msg;
+        el.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+      }
+
+      function updateMuteIcons() {
+        const icon = muted ? "🔇" : "🔊";
+        ["btn-mute-lobby", "btn-mute-shop", "btn-mute-game"].forEach(id => {
+          const el = $(id);
+          if (el) el.textContent = icon;
+        });
+      }
+
+      function renderLobbyAndShop() {
+        const w = getEquippedWeapon();
+        $("coin-display").textContent = state.coins;
+        $("coin-display-shop").textContent = state.coins;
+        $("lobby-weapon-art").innerHTML = getWeaponSVG(w, false);
+        $("lobby-weapon-name").textContent = w.name;
+        $("lobby-weapon-stats").textContent = `ضرر ${w.damage * w.pellets} • سعة ${w.ammo} • ${w.rarity}`;
+        $("input-player-name").value = state.name;
+        $("stat-wins").textContent = state.wins;
+        $("stat-hits").textContent = state.totalHits;
+        $("stat-owned").textContent = `${state.owned.length}/${WEAPONS.length}`;
+
+        const grid = $("shop-grid");
+        grid.innerHTML = "";
+        WEAPONS.forEach(item => {
+          const isOwned = state.owned.includes(item.id);
+          const isEquipped = state.equipped === item.id;
+          const card = document.createElement("div");
+          card.className = "weapon-card" + (isEquipped ? " equipped" : "");
+          card.innerHTML = `
+            <div class="weapon-card-top">
+              <div>
+                <div class="weapon-name">${item.name}</div>
+                <div style="font-size:0.74rem; color:var(--text-dim);">سعة ${item.ammo} طلقات</div>
+              </div>
+              <span class="weapon-rarity" style="color:${item.rarityColor}; border:1px solid ${item.rarityColor}55;">${item.rarity}</span>
+            </div>
+            <div class="weapon-art">${getWeaponSVG(item, false)}</div>
+            <div class="weapon-desc">${item.desc}</div>
+            <div class="weapon-stats">
+              <div class="wstat-row">
+                <span>الضرر</span>
+                <div class="bar-bg"><div class="bar-fill" style="width:${item.stats.dmg}%; background:${item.color};"></div></div>
+                <strong style="color:#fff; text-align:left;">${item.damage * item.pellets}</strong>
+              </div>
+              <div class="wstat-row">
+                <span>السرعة</span>
+                <div class="bar-bg"><div class="bar-fill" style="width:${item.stats.rate}%; background:${item.color};"></div></div>
+                <strong style="color:#fff; text-align:left;">${item.stats.rate}</strong>
+              </div>
+              <div class="wstat-row">
+                <span>السعة</span>
+                <div class="bar-bg"><div class="bar-fill" style="width:${item.stats.cap}%; background:${item.color};"></div></div>
+                <strong style="color:#fff; text-align:left;">${item.ammo}</strong>
+              </div>
+            </div>
+            <div style="margin-top:auto;">
+              ${isEquipped
+                ? `<button class="btn btn-lime btn-lg" disabled>✔ مجهّز حالياً</button>`
+                : isOwned
+                  ? `<button class="btn btn-outline btn-lg" data-action="equip" data-id="${item.id}">تجهيز السلاح</button>`
+                  : `<button class="btn btn-primary btn-lg" data-action="buy" data-id="${item.id}">شراء 🪙 ${item.price}</button>`
+              }
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+
+        grid.querySelectorAll("button[data-action]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const id = btn.dataset.id;
+            const action = btn.dataset.action;
+            const target = WEAPONS.find(x => x.id === id);
+            if (!target) return;
+            if (action === "buy") {
+              if (state.coins < target.price) {
+                playTone(180, 0.2, "square", 0.12);
+                showToast("عملاتك لا تكفي! العب أو اضغط زر المكافأة السريعة");
+                return;
+              }
+              state.coins -= target.price;
+              state.owned.push(target.id);
+              state.equipped = target.id;
+              saveState();
+              playTone(580, 0.1, "triangle", 0.16, 980);
+              showToast(`تم شراء وتجهيز ${target.name}!`);
+              renderLobbyAndShop();
+            } else if (action === "equip") {
+              state.equipped = target.id;
+              saveState();
+              playTone(520, 0.08, "sine", 0.12, 740);
+              showToast(`تم تجهيز ${target.name}`);
+              renderLobbyAndShop();
+            }
+          });
+        });
+      }
+
+      // ================== NAVIGATION ==================
+      function switchScreen(screenId) {
+        document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+        $(screenId).classList.add("active");
+        const nav = $("bottom-nav");
+        if (screenId === "screen-game") {
+          nav.style.display = "none";
+        } else {
+          nav.style.display = "flex";
+          document.querySelectorAll(".nav-tab").forEach(tab => {
+            tab.classList.toggle("active", tab.dataset.target === screenId);
+          });
+        }
+      }
+
+      // ================== MULTIPLAYER (PeerJS WebRTC) ==================
+      let peer = null;
+      let conn = null;
+      let isHost = false;
+      let mpConnected = false;
+      let enemyNameMP = "صديقك";
+
+      function setPeerStatus(text, mode = "") {
+        $("peer-status-text").textContent = text;
+        const pill = $("peer-status-pill");
+        pill.className = "status-pill" + (mode ? " " + mode : "");
+      }
+
+      function randomRoomCode() {
+        return String(Math.floor(100000 + Math.random() * 900000));
+      }
+
+      function bindConnection(c) {
+        conn = c;
+        conn.on("open", () => {
+          mpConnected = true;
+          setPeerStatus("متصل بصديقك بنجاح!", "online");
+          $("btn-start-mp").style.display = "flex";
+          showToast("تم الاتصال بصديقك! اضغط بدء المواجهة");
+          sendMP({ type: "hello", name: state.name, weapon: state.equipped });
+        });
+        conn.on("data", data => {
+          if (!data || typeof data !== "object") return;
+          if (data.type === "hello") {
+            enemyNameMP = data.name || "صديقك";
+            setPeerStatus(`متصل مع: ${enemyNameMP}`, "online");
+          } else if (data.type === "start_match") {
+            if (!game.running) startGame("mp");
+          } else if (data.type === "hit_player" && game.running) {
+            applyPlayerDamage(Number(data.dmg) || 18, true);
+          } else if (data.type === "hp_sync" && game.running) {
+            game.enemyHp = Math.max(0, Math.min(100, Number(data.hp)));
+            updateGameHUD();
+            if (game.enemyHp <= 0) endGame(true);
+          } else if (data.type === "enemy_shot" && game.running) {
+            playTone(300, 0.08, "sawtooth", 0.07, 140);
+          } else if (data.type === "shield_sync" && game.running) {
+            showToast(`${enemyNameMP} فعّل درع الطاقة!`);
+          }
+        });
+        conn.on("close", () => {
+          mpConnected = false;
+          setPeerStatus("انقطع الاتصال بالصديق", "");
+          $("btn-start-mp").style.display = "none";
+          showToast("انقطع الاتصال بغرفة الصديق");
+        });
+        conn.on("error", () => {
+          showToast("حدث خطأ في الاتصال بغرفة الصديق");
+        });
+      }
+
+      function sendMP(payload) {
+        if (conn && mpConnected && conn.open) {
+          try { conn.send(payload); } catch (e) {}
+        }
+      }
+
+      function destroyPeer() {
+        try { if (conn) conn.close(); } catch (e) {}
+        try { if (peer) peer.destroy(); } catch (e) {}
+        conn = null;
+        peer = null;
+        mpConnected = false;
+      }
+
+      function hostRoom() {
+        if (typeof Peer === "undefined") {
+          showToast("ميزة الاتصال الأونلاين غير متاحة الآن، جرّب وضع البوت AR");
+          return;
+        }
+        destroyPeer();
+        isHost = true;
+        const code = randomRoomCode();
+        const peerId = "lightwars-ar-" + code;
+        setPeerStatus("جاري إنشاء الغرفة...", "waiting");
+        peer = new Peer(peerId);
+        peer.on("open", () => {
+          $("room-code-container").style.display = "flex";
+          $("host-room-code").textContent = code;
+          $("btn-copy-code").style.display = "inline-flex";
+          setPeerStatus(`بانتظار صديقك (${code})`, "waiting");
+          showToast("تم إنشاء الغرفة! أرسل الرمز لصديقك");
+        });
+        peer.on("connection", c => {
+          bindConnection(c);
+        });
+        peer.on("error", err => {
+          setPeerStatus("تعذّر إنشاء الغرفة", "");
+          showToast("فشل الاتصال بسيرفر الغرف، يمكنك اللعب بوضع AR + بوت");
+        });
+      }
+
+      function joinRoom() {
+        const code = $("input-join-code").value.trim();
+        if (!code || code.length < 4) {
+          showToast("أدخل رمز الغرفة المكون من 6 أرقام");
+          return;
+        }
+        if (typeof Peer === "undefined") {
+          showToast("ميزة الاتصال الأونلاين غير متاحة الآن، جرّب وضع البوت AR");
+          return;
+        }
+        destroyPeer();
+        isHost = false;
+        setPeerStatus("جاري الاتصال بالغرفة...", "waiting");
+        peer = new Peer();
+        peer.on("open", () => {
+          const c = peer.connect("lightwars-ar-" + code, { reliable: true });
+          bindConnection(c);
+        });
+        peer.on("error", () => {
+          setPeerStatus("لم يتم العثور على الغرفة", "");
+          showToast("تأكد من الرمز وأن صديقك فاتح الغرفة");
+        });
+      }
+
+      function copyRoomCode() {
+        const code = $("host-room-code").textContent;
+        if (!code || code === "------") return;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(() => showToast("تم نسخ رمز الغرفة!")).catch(() => fallbackCopy(code));
+        } else {
+          fallbackCopy(code);
+        }
+      }
+
+      function fallbackCopy(text) {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand("copy"); showToast("تم نسخ رمز الغرفة!"); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+
+      // ================== CAMERA ==================
+      let cameraStream = null;
+      let facingMode = "environment";
+
+      async function startCamera() {
+        stopCamera();
+        const video = $("camera-video");
+        const fallback = $("ar-fallback-bg");
+        const badge = $("hud-cam-badge");
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          video.style.display = "none";
+          fallback.style.display = "block";
+          badge.textContent = "🌐 وضع AR افتراضي (الكاميرا غير مدعومة)";
+          return;
+        }
+        try {
+          cameraStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: facingMode }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+          video.srcObject = cameraStream;
+          video.style.display = "block";
+          fallback.style.display = "none";
+          badge.textContent = facingMode === "environment" ? "📷 كاميرا خلفية نشطة" : "🤳 كاميرا أمامية نشطة";
+        } catch (err) {
+          video.style.display = "none";
+          fallback.style.display = "block";
+          badge.textContent = "🌐 وضع AR محاكى (اضغط لإعادة المحاولة)";
+        }
+      }
+
+      function stopCamera() {
+        if (cameraStream) {
+          cameraStream.getTracks().forEach(t => t.stop());
+          cameraStream = null;
+        }
+      }
+
+      // ================== GAME ENGINE ==================
+      const game = {
+        running: false,
+        mode: "solo", // "solo" | "mp"
+        playerHp: 100,
+        enemyHp: 100,
+        ammo: 12,
+        reloading: false,
+        lastShot: 0,
+        shieldActive: false,
+        shieldCooldown: 0,
+        timeLeft: 90,
+        shotsFired: 0,
+        hitsLanded: 0,
+        matchCoins: 0,
+        enemyX: 50,
+        enemyY: 40,
+        enemyVx: 0.28,
+        enemyVy: 0.14,
+        gyroEnabled: false,
+        gyroOffsetX: 0,
+        gyroOffsetY: 0,
+        timerHandle: null,
+        botShotHandle: null,
+        rafId: null
+      };
+
+      const fxCanvas = $("fx-canvas");
+      const fxCtx = fxCanvas.getContext("2d");
+      let beams = [];
+      let particles = [];
+
+      function resizeCanvas() {
+        fxCanvas.width = window.innerWidth;
+        fxCanvas.height = window.innerHeight;
+      }
+
+      function spawnBeam(color, startX, startY, endX, endY) {
+        beams.push({ color, sx: startX, sy: startY, ex: endX, ey: endY, life: 1 });
+      }
+
+      function spawnParticles(color, x, y, count = 14) {
+        for (let i = 0; i < count; i++) {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 2 + Math.random() * 6;
+          particles.push({
+            x, y,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed,
+            size: 2 + Math.random() * 4,
+            color,
+            life: 1
+          });
+        }
+      }
+
+      function showFloatingDmg(text, x, y, color = "#fff") {
+        const div = document.createElement("div");
+        div.className = "dmg-float";
+        div.textContent = text;
+        div.style.left = x + "px";
+        div.style.top = y + "px";
+        div.style.color = color;
+        document.body.appendChild(div);
+        setTimeout(() => div.remove(), 750);
+      }
+
+      function updateGameHUD() {
+        const w = getEquippedWeapon();
+        $("hud-player-name").textContent = state.name;
+        $("hud-enemy-name").textContent = game.mode === "mp" ? enemyNameMP : "خصم AR";
+        $("enemy-name-tag").textContent = game.mode === "mp" ? enemyNameMP : "هدف AR";
+
+        const pHp = Math.max(0, Math.round(game.playerHp));
+        const eHp = Math.max(0, Math.round(game.enemyHp));
+        $("hud-player-hp-val").textContent = pHp + "%";
+        $("hud-player-hp-bar").style.width = pHp + "%";
+        $("hud-enemy-hp-val").textContent = eHp + "%";
+        $("hud-enemy-hp-bar").style.width = eHp + "%";
+        $("enemy-hp-mini-fill").style.width = eHp + "%";
+
+        const m = String(Math.floor(game.timeLeft / 60)).padStart(2, "0");
+        const s = String(game.timeLeft % 60).padStart(2, "0");
+        $("hud-timer").textContent = `${m}:${s}`;
+
+        $("hud-weapon-name").textContent = w.name;
+        $("hud-ammo").textContent = game.ammo;
+        $("hud-ammo-max").textContent = w.ammo;
+        $("hud-match-coins").textContent = game.matchCoins;
+        $("hud-reload-status").textContent = game.reloading ? "جاري إعادة التعبئة..." : (game.ammo === 0 ? "فارغ! أعد التعبئة" : "جاهز للإطلاق");
+
+        const shieldBtn = $("btn-shield");
+        if (game.shieldActive) {
+          shieldBtn.textContent = "🛡️ الدرع مفعّل!";
+          shieldBtn.className = "tactical-btn shield-ready";
+        } else if (game.shieldCooldown > 0) {
+          shieldBtn.textContent = `🛡️ الدرع (${game.shieldCooldown}ث)`;
+          shieldBtn.className = "tactical-btn";
+        } else {
+          shieldBtn.textContent = "🛡️ درع طاقة (جاهز)";
+          shieldBtn.className = "tactical-btn shield-ready";
+        }
+      }
+
+      function applyPlayerDamage(amount, fromNetwork = false) {
+        if (!game.running) return;
+        const finalDmg = game.shieldActive ? Math.round(amount * 0.25) : amount;
+        game.playerHp = Math.max(0, game.playerHp - finalDmg);
+        const flash = $("damage-flash");
+        flash.style.opacity = "1";
+        setTimeout(() => flash.style.opacity = "0", 170);
+        if (navigator.vibrate) try { navigator.vibrate(game.shieldActive ? 40 : 120); } catch (e) {}
+        playTone(game.shieldActive ? 420 : 150, 0.16, "sawtooth", 0.16, 70);
+        if (fromNetwork || game.mode === "mp") {
+          sendMP({ type: "hp_sync", hp: game.playerHp });
+        }
+        updateGameHUD();
+        if (game.playerHp <= 0) endGame(false);
+      }
+
+      function reloadWeapon() {
+        const w = getEquippedWeapon();
+        if (!game.running || game.reloading || game.ammo >= w.ammo) return;
+        game.reloading = true;
+        $("fp-weapon").classList.add("reload");
+        playTone(300, 0.14, "triangle", 0.12, 620);
+        updateGameHUD();
+        setTimeout(() => {
+          game.ammo = w.ammo;
+          game.reloading = false;
+          $("fp-weapon").classList.remove("reload");
+          playTone(620, 0.1, "sine", 0.12, 920);
+          updateGameHUD();
+        }, w.reloadMs);
+      }
+
+      function activateShield() {
+        if (!game.running || game.shieldActive || game.shieldCooldown > 0) return;
+        game.shieldActive = true;
+        game.shieldCooldown = 10;
+        $("shield-overlay").style.opacity = "1";
+        playTone(460, 0.25, "sine", 0.14, 900);
+        sendMP({ type: "shield_sync" });
+        updateGameHUD();
+        setTimeout(() => {
+          game.shieldActive = false;
+          $("shield-overlay").style.opacity = "0";
+          updateGameHUD();
+        }, 3500);
+      }
+
+      function fireWeapon() {
+        if (!game.running || game.reloading) return;
+        const w = getEquippedWeapon();
+        const now = performance.now();
+        if (now - game.lastShot < w.fireRateMs) return;
+        if (game.ammo <= 0) {
+          playTone(170, 0.08, "square", 0.1);
+          reloadWeapon();
+          return;
+        }
+
+        game.lastShot = now;
+        game.ammo -= 1;
+        game.shotsFired += 1;
+
+        playShotSound(w.id);
+        if (navigator.vibrate) try { navigator.vibrate(25); } catch (e) {}
+
+        // Weapon recoil + crosshair animation
+        const fp = $("fp-weapon");
+        const ch = $("crosshair");
+        fp.classList.remove("kick");
+        void fp.offsetWidth;
+        fp.classList.add("kick");
+        ch.classList.add("recoil");
+        setTimeout(() => {
+          fp.classList.remove("kick");
+          ch.classList.remove("recoil");
+        }, 90);
+
+        const cx = fxCanvas.width / 2;
+        const cy = fxCanvas.height / 2;
+        const muzzleX = cx;
+        const muzzleY = fxCanvas.height - 150;
+
+        // Fire pellets
+        let totalHitDmg = 0;
+        const enemyEl = $("ar-enemy");
+        const rect = enemyEl.getBoundingClientRect();
+
+        for (let i = 0; i < w.pellets; i++) {
+          const sx = (Math.random() - 0.5) * fxCanvas.width * w.spread;
+          const sy = (Math.random() - 0.5) * fxCanvas.height * w.spread;
+          const tx = cx + sx;
+          const ty = cy + sy;
+          spawnBeam(w.color, muzzleX, muzzleY, tx, ty);
+          spawnParticles(w.color, tx, ty, w.pellets > 1 ? 6 : 12);
+
+          // Check hit on floating AR target
+          const pad = 26;
+          if (tx >= rect.left - pad && tx <= rect.right + pad && ty >= rect.top - pad && ty <= rect.bottom + pad) {
+            totalHitDmg += w.damage;
+          }
+        }
+
+        // Notify opponent in multiplayer mode
+        if (game.mode === "mp") sendMP({ type: "enemy_shot" });
+
+        if (totalHitDmg > 0) {
+          game.hitsLanded += 1;
+          state.totalHits += 1;
+          game.matchCoins += 15;
+          game.enemyHp = Math.max(0, game.enemyHp - totalHitDmg);
+
+          // Hit feedback
+          enemyEl.classList.add("hit");
+          setTimeout(() => enemyEl.classList.remove("hit"), 120);
+          const hm = $("hit-marker");
+          hm.classList.add("show");
+          setTimeout(() => hm.classList.remove("show"), 130);
+          playTone(980, 0.08, "triangle", 0.14, 1480);
+          showFloatingDmg(`-${totalHitDmg}`, rect.left + rect.width / 2, rect.top + 10, w.color);
+          spawnParticles("#ff2a7a", rect.left + rect.width / 2, rect.top + rect.height / 2, 16);
+
+          if (game.mode === "mp") {
+            sendMP({ type: "hit_player", dmg: totalHitDmg });
+          }
+          if (game.enemyHp <= 0) {
+            updateGameHUD();
+            endGame(true);
+            return;
+          }
+        }
+
+        updateGameHUD();
+        if (game.ammo === 0) {
+          setTimeout(reloadWeapon, 200);
+        }
+      }
+
+      function loop() {
+        if (!game.running) return;
+        fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+
+        // Move AR hologram enemy smoothly
+        const speedMult = game.mode === "solo" ? 1.15 : 0.72;
+        game.enemyX += game.enemyVx * speedMult;
+        game.enemyY += game.enemyVy * speedMult;
+        if (game.enemyX < 18 || game.enemyX > 82) game.enemyVx *= -1;
+        if (game.enemyY < 26 || game.enemyY > 62) game.enemyVy *= -1;
+
+        const targetEl = $("ar-enemy");
+        const ox = game.gyroEnabled ? game.gyroOffsetX : 0;
+        const oy = game.gyroEnabled ? game.gyroOffsetY : 0;
+        targetEl.style.left = `calc(${game.enemyX}% + ${ox}px)`;
+        targetEl.style.top = `calc(${game.enemyY}% + ${oy}px)`;
+
+        // Crosshair lock highlight
+        const rect = targetEl.getBoundingClientRect();
+        const cx = fxCanvas.width / 2;
+        const cy = fxCanvas.height / 2;
+        const isLocked = cx >= rect.left - 18 && cx <= rect.right + 18 && cy >= rect.top - 18 && cy <= rect.bottom + 18;
+        $("crosshair").classList.toggle("locked", isLocked);
+
+        // Draw laser beams
+        for (let i = beams.length - 1; i >= 0; i--) {
+          const b = beams[i];
+          fxCtx.save();
+          fxCtx.globalAlpha = b.life;
+          fxCtx.strokeStyle = b.color;
+          fxCtx.lineWidth = 5 * b.life + 1;
+          fxCtx.shadowColor = b.color;
+          fxCtx.shadowBlur = 18;
+          fxCtx.beginPath();
+          fxCtx.moveTo(b.sx, b.sy);
+          fxCtx.lineTo(b.ex, b.ey);
+          fxCtx.stroke();
+
+          fxCtx.strokeStyle = "#ffffff";
+          fxCtx.lineWidth = 2 * b.life;
+          fxCtx.beginPath();
+          fxCtx.moveTo(b.sx, b.sy);
+          fxCtx.lineTo(b.ex, b.ey);
+          fxCtx.stroke();
+          fxCtx.restore();
+
+          b.life -= 0.09;
+          if (b.life <= 0) beams.splice(i, 1);
+        }
+
+        // Draw particles
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= 0.04;
+          if (p.life <= 0) {
+            particles.splice(i, 1);
+            continue;
+          }
+          fxCtx.save();
+          fxCtx.globalAlpha = p.life;
+          fxCtx.fillStyle = p.color;
+          fxCtx.shadowColor = p.color;
+          fxCtx.shadowBlur = 10;
+          fxCtx.beginPath();
+          fxCtx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+          fxCtx.fill();
+          fxCtx.restore();
+        }
+
+        game.rafId = requestAnimationFrame(loop);
+      }
+
+      function startGame(mode = "solo") {
+        ensureAudio();
+        const w = getEquippedWeapon();
+        game.running = true;
+        game.mode = mode;
+        game.playerHp = 100;
+        game.enemyHp = 100;
+        game.ammo = w.ammo;
+        game.reloading = false;
+        game.shieldActive = false;
+        game.shieldCooldown = 0;
+        game.timeLeft = 90;
+        game.shotsFired = 0;
+        game.hitsLanded = 0;
+        game.matchCoins = 0;
+        game.enemyX = 50;
+        game.enemyY = 42;
+        beams = [];
+        particles = [];
+
+        $("hud-mode-badge").textContent = mode === "mp" ? "📡 مواجهة صديق (أونلاين)" : "🤖 وضع AR + بوت";
+        $("btn-report-hit").style.display = mode === "mp" ? "inline-flex" : "none";
+        $("fp-weapon").innerHTML = getWeaponSVG(w, true);
+        $("crosshair").innerHTML = getReticleSVG(w);
+        $("modal-result").classList.remove("open");
+
+        switchScreen("screen-game");
+        resizeCanvas();
+        updateGameHUD();
+        startCamera();
+
+        clearInterval(game.timerHandle);
+        clearInterval(game.botShotHandle);
+        cancelAnimationFrame(game.rafId);
+
+        game.timerHandle = setInterval(() => {
+          if (!game.running) return;
+          game.timeLeft -= 1;
+          if (game.shieldCooldown > 0) game.shieldCooldown -= 1;
+          updateGameHUD();
+          if (game.timeLeft <= 0) {
+            endGame(game.enemyHp <= game.playerHp);
+          }
+        }, 1000);
+
+        if (mode === "solo") {
+          game.botShotHandle = setInterval(() => {
+            if (!game.running) return;
+            if (Math.random() < 0.65) {
+              applyPlayerDamage(7 + Math.floor(Math.random() * 6), false);
+            }
+          }, 2300);
+        }
+
+        game.rafId = requestAnimationFrame(loop);
+      }
+
+      function stopGameLoops() {
+        game.running = false;
+        clearInterval(game.timerHandle);
+        clearInterval(game.botShotHandle);
+        cancelAnimationFrame(game.rafId);
+        stopCamera();
+        $("shield-overlay").style.opacity = "0";
+      }
+
+      function endGame(won) {
+        stopGameLoops();
+        const winBonus = won ? 250 : 60;
+        const earned = game.matchCoins + winBonus;
+        state.coins += earned;
+        if (won) state.wins += 1;
+        saveState();
+
+        const acc = game.shotsFired > 0 ? Math.round((game.hitsLanded / game.shotsFired) * 100) : 0;
+        $("res-emoji").textContent = won ? "🏆" : "💥";
+        $("res-title").textContent = won ? "انتصار أسطوري!" : "انتهت الجولة!";
+        $("res-sub").textContent = won ? "هزمت خصمك في ساحة حرب الضوء AR" : "حظاً أوفر في الجولة القادمة — جرّب سلاحاً أقوى!";
+        $("res-hits").textContent = game.hitsLanded;
+        $("res-acc").textContent = acc + "%";
+        $("res-coins").textContent = "+" + earned;
+
+        if (won) {
+          playTone(523, 0.14, "triangle", 0.16, 659);
+          setTimeout(() => playTone(659, 0.14, "triangle", 0.16, 784), 140);
+          setTimeout(() => playTone(784, 0.3, "triangle", 0.18, 1046), 280);
+        } else {
+          playTone(300, 0.25, "sawtooth", 0.14, 120);
+        }
+
+        $("modal-result").classList.add("open");
+        renderLobbyAndShop();
+      }
+
+      // ================== GYROSCOPE ==================
+      function handleOrientation(e) {
+        if (!game.gyroEnabled) return;
+        const g = Math.max(-35, Math.min(35, e.gamma || 0));
+        const b = Math.max(10, Math.min(85, e.beta || 45));
+        game.gyroOffsetX = -g * 3.2;
+        game.gyroOffsetY = -(b - 45) * 2.4;
+      }
+
+      async function toggleGyro() {
+        if (game.gyroEnabled) {
+          game.gyroEnabled = false;
+          game.gyroOffsetX = 0;
+          game.gyroOffsetY = 0;
+          $("btn-toggle-gyro").textContent = "🧭 التتبع الحركي";
+          showToast("تم إيقاف التتبع الحركي");
+          return;
+        }
+        if (typeof DeviceOrientationEvent !== "undefined" && typeof DeviceOrientationEvent.requestPermission === "function") {
+          try {
+            const res = await DeviceOrientationEvent.requestPermission();
+            if (res !== "granted") {
+              showToast("لم يتم السماح بحساس الحركة");
+              return;
+            }
+          } catch (e) {
+            showToast("حساس الحركة غير متاح في هذا الجهاز");
+            return;
+          }
+        }
+        game.gyroEnabled = true;
+        window.addEventListener("deviceorientation", handleOrientation);
+        $("btn-toggle-gyro").textContent = "🧭 التتبع: مفعّل";
+        showToast("تم تفعيل تتبع حركة الهاتف!");
+      }
+
+      // ================== EVENT BINDINGS ==================
+      window.addEventListener("resize", resizeCanvas);
+
+      $("nav-lobby").addEventListener("click", () => switchScreen("screen-lobby"));
+      $("nav-shop").addEventListener("click", () => switchScreen("screen-shop"));
+      $("btn-go-shop").addEventListener("click", () => switchScreen("screen-shop"));
+      $("btn-shop-play").addEventListener("click", () => startGame(mpConnected ? "mp" : "solo"));
+      $("btn-start-solo").addEventListener("click", () => startGame("solo"));
+      $("btn-start-mp").addEventListener("click", () => {
+        sendMP({ type: "start_match" });
+        startGame("mp");
+      });
+
+      ["btn-mute-lobby", "btn-mute-shop", "btn-mute-game"].forEach(id => {
+        $(id).addEventListener("click", () => {
+          muted = !muted;
+          updateMuteIcons();
+          showToast(muted ? "تم كتم الصوت" : "تم تشغيل الصوت");
+        });
+      });
+
+      $("input-player-name").addEventListener("input", e => {
+        state.name = e.target.value.trim() || "البطل";
+        saveState();
+      });
+
+      $("btn-bonus-coins").addEventListener("click", () => {
+        state.coins += 500;
+        saveState();
+        playTone(620, 0.12, "triangle", 0.15, 980);
+        showToast("تمت إضافة 500 عملة لتجربة المتجر! 🪙");
+        renderLobbyAndShop();
+      });
+
+      $("btn-test-camera").addEventListener("click", async () => {
+        const msg = $("camera-check-msg");
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          msg.textContent = "الكاميرا غير مدعومة في هذا المتصفح — ستعمل اللعبة بوضع AR افتراضي.";
+          return;
+        }
+        try {
+          const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+          s.getTracks().forEach(t => t.stop());
+          msg.style.color = "#39ff7f";
+          msg.textContent = "✅ الكاميرا جاهزة! عند بدء اللعب ستشتغل مباشرة.";
+        } catch (e) {
+          msg.style.color = "#ffbe2e";
+          msg.textContent = "⚠️ تعذّر فتح الكاميرا داخل نافذة المعاينة أو بدون HTTPS. افتح الملف مباشرة بمتصفح الهاتف عبر HTTPS، أو العب الآن بوضع AR المحاكى.";
+        }
+      });
+
+      $("btn-host-room").addEventListener("click", hostRoom);
+      $("btn-join-room").addEventListener("click", joinRoom);
+      $("btn-copy-code").addEventListener("click", copyRoomCode);
+      $("btn-copy-icon").addEventListener("click", copyRoomCode);
+
+      // Game controls
+      $("btn-fire").addEventListener("click", e => { e.stopPropagation(); fireWeapon(); });
+      $("touch-pad").addEventListener("pointerdown", () => fireWeapon());
+      $("ar-enemy").addEventListener("pointerdown", e => { e.stopPropagation(); fireWeapon(); });
+      $("btn-reload").addEventListener("click", e => { e.stopPropagation(); reloadWeapon(); });
+      $("btn-shield").addEventListener("click", e => { e.stopPropagation(); activateShield(); });
+      $("btn-toggle-gyro").addEventListener("click", e => { e.stopPropagation(); toggleGyro(); });
+      $("btn-report-hit").addEventListener("click", e => {
+        e.stopPropagation();
+        applyPlayerDamage(20, true);
+      });
+
+      $("hud-cam-badge").addEventListener("click", e => {
+        e.stopPropagation();
+        startCamera();
+        showToast("جاري إعادة محاولة تشغيل الكاميرا...");
+      });
+
+      $("btn-flip-cam").addEventListener("click", e => {
+        e.stopPropagation();
+        facingMode = facingMode === "environment" ? "user" : "environment";
+        startCamera();
+      });
+
+      $("btn-exit-game").addEventListener("click", e => {
+        e.stopPropagation();
+        stopGameLoops();
+        switchScreen("screen-lobby");
+        renderLobbyAndShop();
+      });
+
+      // Modal actions
+      $("btn-rematch").addEventListener("click", () => {
+        if (game.mode === "mp" && mpConnected) sendMP({ type: "start_match" });
+        startGame(game.mode === "mp" && mpConnected ? "mp" : "solo");
+      });
+      $("btn-res-shop").addEventListener("click", () => {
+        $("modal-result").classList.remove("open");
+        switchScreen("screen-shop");
+      });
+      $("btn-res-lobby").addEventListener("click", () => {
+        $("modal-result").classList.remove("open");
+        switchScreen("screen-lobby");
+      });
+
+      // Keyboard support for desktop testing
+      window.addEventListener("keydown", e => {
+        if (!game.running) return;
+        if (e.code === "Space") { e.preventDefault(); fireWeapon(); }
+        if (e.key === "r" || e.key === "R") reloadWeapon();
+        if (e.key === "s" || e.key === "S") activateShield();
+      });
+
+      // Initial render
+      function initApp() {
+        resizeCanvas();
+        updateMuteIcons();
+        renderLobbyAndShop();
+      }
+      if (document.readyState === "complete") {
+        initApp();
+      } else {
+        window.addEventListener("load", initApp);
+      }
+    })();
+  </script>
+</body>
+</html>
